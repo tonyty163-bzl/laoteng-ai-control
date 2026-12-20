@@ -56,3 +56,5 @@ jobs:
           psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/postgres/sys001_integrity_contract.sql
       - name: Run worker concurrency and lease contract
         run: python tests/postgres/sys001_worker_concurrency.py
+      - name: Run crash recovery and approval gate contract
+        run: python tests/postgres/sys001_recovery_approval.py
