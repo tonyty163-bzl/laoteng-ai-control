@@ -6,7 +6,7 @@ on:
       - "apps/web/**"
       - ".github/workflows/web-quality.yml"
   push:
-    branches: ["main"]
+    branches: ["main", "dev/**"]
     paths:
       - "apps/web/**"
       - ".github/workflows/web-quality.yml"
