@@ -56,6 +56,22 @@ CREATE UNIQUE INDEX uq_inbox_fallback_key
     ON event_inbox (source, fallback_dedupe_key)
     WHERE fallback_dedupe_key IS NOT NULL;
 
+CREATE TABLE event_outbox (
+    id uuid PRIMARY KEY,
+    idempotency_key text NOT NULL UNIQUE,
+    payload text NOT NULL
+);
+
+CREATE TABLE audit_event (
+    id uuid PRIMARY KEY,
+    action text NOT NULL
+);
+
+-- Disposable role used only to verify executor grants in this transaction.
+CREATE ROLE sys001_executor NOLOGIN;
+GRANT USAGE ON SCHEMA sys001_contract_test TO sys001_executor;
+GRANT SELECT, INSERT ON audit_event TO sys001_executor;
+
 INSERT INTO task_projection (id) VALUES
  ('00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000002');
@@ -132,6 +148,36 @@ BEGIN
   END;
 END $$;
 
+-- Positive dedupe cases: either key may be used on its own.
+INSERT INTO event_inbox (event_id, source, source_event_id)
+VALUES ('30000000-0000-0000-0000-000000000003', 'linear', 'evt-unique');
+INSERT INTO event_inbox (event_id, source, fallback_dedupe_key)
+VALUES ('30000000-0000-0000-0000-000000000004', 'linear', 'fallback-unique');
+
+-- Negative case DB-006: source event uniqueness must reject a duplicate.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO event_inbox (event_id, source, source_event_id)
+    VALUES ('30000000-0000-0000-0000-000000000005', 'linear', 'evt-unique');
+    RAISE EXCEPTION 'DB-006 failed: duplicate source event was accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL; -- expected
+  END;
+END $$;
+
+-- Negative case DB-007: fallback dedupe uniqueness must reject a duplicate.
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO event_inbox (event_id, source, fallback_dedupe_key)
+    VALUES ('30000000-0000-0000-0000-000000000006', 'linear', 'fallback-unique');
+    RAISE EXCEPTION 'DB-007 failed: duplicate fallback key was accepted';
+  EXCEPTION WHEN unique_violation THEN
+    NULL; -- expected
+  END;
+END $$;
+
 -- Negative case: referenced execution cannot be deleted.
 DO $$
 BEGIN
@@ -144,5 +190,36 @@ BEGIN
   END;
 END $$;
 
--- Any unexpected condition raises an error; no test objects persist.
+-- DB-004: outbox row must roll back with the business transaction.
+SAVEPOINT business_tx;
+INSERT INTO event_outbox (id, idempotency_key, payload)
+VALUES ('40000000-0000-0000-0000-000000000001', 'synthetic-db-004', 'test-only');
+ROLLBACK TO SAVEPOINT business_tx;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM event_outbox WHERE idempotency_key = 'synthetic-db-004') THEN
+    RAISE EXCEPTION 'DB-004 failed: outbox row survived business transaction rollback';
+  END IF;
+END $$;
+
+-- DB-005: executor may read/append audit, but UPDATE and DELETE must be denied.
+SET LOCAL ROLE sys001_executor;
+DO $$
+BEGIN
+  BEGIN
+    UPDATE audit_event SET action = 'tampered' WHERE id = '50000000-0000-0000-0000-000000000001';
+    RAISE EXCEPTION 'DB-005 failed: executor UPDATE permission unexpectedly granted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL; -- expected
+  END;
+  BEGIN
+    DELETE FROM audit_event WHERE id = '50000000-0000-0000-0000-000000000001';
+    RAISE EXCEPTION 'DB-005 failed: executor DELETE permission unexpectedly granted';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL; -- expected
+  END;
+END $$;
+RESET ROLE;
+
+-- Any unexpected condition raises an error; no test objects or role persist.
 ROLLBACK;
