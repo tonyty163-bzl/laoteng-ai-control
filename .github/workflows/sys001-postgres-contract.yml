@@ -58,3 +58,5 @@ jobs:
         run: python tests/postgres/sys001_worker_concurrency.py
       - name: Run crash recovery and approval gate contract
         run: python tests/postgres/sys001_recovery_approval.py
+      - name: Run failure-to-defect intake contract
+        run: python tests/postgres/sys001_defect_intake.py
