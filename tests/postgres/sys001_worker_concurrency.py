@@ -12,7 +12,7 @@ import psycopg
 
 DSN = os.environ["TEST_DATABASE_URL"]
 SCHEMA = "sys001_worker_contract"
-LOCKED = threading.Event()
+LOCKED = threading.Event()  # Synchronizes the two independent database sessions.
 RELEASE = threading.Event()
 
 
