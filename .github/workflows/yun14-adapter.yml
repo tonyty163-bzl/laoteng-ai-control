@@ -1,0 +1,29 @@
+name: YUN-14 adapter unit tests
+
+on:
+  push:
+    branches:
+      - feat/yun-14-ci-linear-adapter
+  pull_request:
+    branches:
+      - sys/sys-001-task-orchestration-mvp
+    paths:
+      - "services/ci_linear_adapter/**"
+      - "tests/unit/**"
+      - ".github/workflows/yun14-adapter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run adapter contract tests
+        run: python -m unittest discover -s tests/unit -v
