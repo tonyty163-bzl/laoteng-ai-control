@@ -28,6 +28,9 @@ sh scripts/db-revision.sh "describe approved schema change"
 
 当前迁移链只有一个空基线版本；业务表要等数据架构评审通过后再加入。
 
+## 前端依赖
+前端依赖由 `apps/web/package-lock.json` 锁定。Docker 镜像和 CI 使用 `npm ci` 安装锁定依赖。修改 `package.json` 后，应运行 `npm install` 并提交同步更新的 package-lock.json。
+
 ## 停止与重置
 ```sh
 sh scripts/stop.sh
@@ -46,5 +49,5 @@ sh scripts/reset-db.sh
 ## 当前限制
 - 已建立迁移工具链，但尚无业务表和业务种子数据；空基线不代表业务数据库已经建模。
 - API 冒烟/数据库就绪测试与 GitHub Actions 工作流已加入；CI 使用一次性 PostgreSQL 服务执行迁移和测试。
-- Docker 构建、数据库迁移和端到端启动尚未在干净机器上实际运行，不能视为验收通过。
-- npm 依赖版本已固定，但尚未生成并提交 package-lock.json；前端依赖安装目前仍未达到严格可复现状态。
+- Web CI 会执行依赖安装、ESLint 和 Next.js production build；锁文件由同仓库 PR 工作流生成并提交。
+- Docker Compose 全栈构建和干净机器端到端启动仍需独立验收。
