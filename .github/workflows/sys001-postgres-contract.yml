@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   group: sys001-postgres-contract-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   postgres-integrity-contract:
