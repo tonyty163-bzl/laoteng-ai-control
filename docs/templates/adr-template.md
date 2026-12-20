@@ -1,6 +1,6 @@
-# ADR-0001：<决策主题>
+# ADR-<递增编号>：<决策主题>
 
-- 状态：Proposed
+- 状态：Proposed（Proposed / Accepted / Rejected / Superseded）
 - 日期：
 - 决策人：
 - 审核人：
