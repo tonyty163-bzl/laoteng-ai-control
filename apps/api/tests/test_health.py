@@ -11,6 +11,12 @@ def test_liveness():
     assert response.json() == {"status": "alive"}
 
 
+def test_readiness():
+    response = client.get("/health/ready")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+
+
 def test_openapi_is_available():
     response = client.get("/openapi.json")
     assert response.status_code == 200
