@@ -1,7 +1,7 @@
 # SYS-001 合成事件合同测试计划
 
 - 文档编号：SYS-001-TEST
-- 版本：0.2
+- 版本：0.3
 - 状态：Draft，待QA/架构/安全评审
 - 日期：2026-12-21
 - 关联任务：YUN-10
@@ -23,8 +23,8 @@
 | EVT-003 | 超过去重窗口 | 摘要相同但超过窗口 | 不误判为确定重复，保留审计线索 | 未测 |
 | EVT-004 | 乱序事件 | revision 12后到revision 11 | 投影保持revision 12 | 未测 |
 | EVT-005 | 同版本冲突 | 相同revision但payload不同 | 拉取权威快照或转人工，不覆盖 | 未测 |
-| WRK-001 | 双Worker争抢 | 两个Worker同时领取同一事件 | 仅一个有效lease token | 未测 |
-| WRK-002 | 租约过期 | A过期，B重新领取 | A提交被拒绝，B可完成 | 未测 |
+| WRK-001 | 双Worker争抢 | 两个Worker同时领取同一事件 | 仅一个有效lease token | 已增加双PostgreSQL会话竞争测试，待CI执行 |
+| WRK-002 | 租约过期 | A过期，B重新领取 | A提交被拒绝，B可完成 | 已增加过期重领、旧token拒绝和新token完成测试，待CI执行 |
 | WRK-003 | 心跳续租 | Worker按期续租 | 不发生重复领取 | 未测 |
 | WRK-004 | Worker崩溃 | PROCESSING租约过期 | 进入可重领路径，attempt正确 | 未测 |
 | EXE-001 | 重复调度 | 同task/revision重复触发 | 不重复执行副作用 | 未测 |
@@ -92,3 +92,14 @@ psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/postgres/sys001_integrity_
 - 每次测试使用独立数据库/schema或事务回滚策略。
 - 仅清理测试生成的数据；审计留存行为本身必须在测试中验证。
 - 禁止将生产数据复制到本地或CI环境。
+
+## 7. Worker并发与租约合同（v0.3新增）
+
+文件：`tests/postgres/sys001_worker_concurrency.py`
+
+- 两个独立PostgreSQL连接模拟Worker A/B竞争同一条合成Inbox记录。
+- A持有领取事务行锁时，B使用`FOR UPDATE SKIP LOCKED`必须领取不到该行。
+- A租约过期后，B以新token重新领取；A的旧token完成请求必须影响0行，B的新token必须恰好影响1行。
+- 检查最终状态为DONE、attempts为2；专用schema在测试后删除。
+- 该测试验证数据库领取/租约合同，不代表生产Worker已实现，也不覆盖心跳续租、崩溃恢复调度或外部副作用幂等。
+- CI成功记录是测试通过的依据；提交代码本身不等于测试通过。
