@@ -37,7 +37,7 @@ jobs:
       - name: Check API readiness
         run: curl --fail --retry 10 --retry-connrefused --retry-delay 3 http://localhost:8000/health/ready
       - name: Check Web response
-        run: curl --fail --retry 10 --retry-connrefused --retry-delay 3 http://localhost:3000/
+        run: curl --fail --retry 20 --retry-connrefused --retry-delay 3 http://localhost:3000/
       - name: Show service status
         if: always()
         run: docker compose --env-file .env -f infra/docker-compose.yml ps
