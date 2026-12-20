@@ -68,13 +68,15 @@ def main():
             except psycopg.errors.CheckViolation:
                 conn.rollback()
 
-            # Same person cannot implement and independently verify.
+            # Persist the implementer identity, then attempt self-verification
+            # in a separate transaction so the CHECK is tested against committed data.
+            with conn.transaction():
+                conn.execute(f"""
+                    UPDATE {SCHEMA}.defect SET status='READY_FOR_QA', assignee='dev-agent'
+                    WHERE id=%s
+                """, (defect_id,))
             try:
                 with conn.transaction():
-                    conn.execute(f"""
-                        UPDATE {SCHEMA}.defect SET status='READY_FOR_QA', assignee='dev-agent'
-                        WHERE id=%s
-                    """, (defect_id,))
                     conn.execute(f"""
                         UPDATE {SCHEMA}.defect
                         SET status='VERIFIED', qa_verifier='dev-agent', verified_at=clock_timestamp()
