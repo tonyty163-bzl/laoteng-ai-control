@@ -88,10 +88,11 @@ def main():
         with ThreadPoolExecutor(max_workers=2) as pool:
             a_future = pool.submit(worker_a)
             b_future = pool.submit(worker_b_during_a_lock)
-            # B can finish while A is holding the row; release A after B proves
-            # it could not claim the same event.
-            b_future.result(timeout=20)
-            RELEASE.set()
+            # B must prove it skipped A's locked row before A commits.
+            try:
+                b_future.result(timeout=20)
+            finally:
+                RELEASE.set()
             token_a = a_future.result(timeout=20)
 
         with psycopg.connect(DSN) as conn:
@@ -99,26 +100,40 @@ def main():
             conn.execute(
                 f"UPDATE {SCHEMA}.event_inbox SET lease_expires_at = clock_timestamp() - interval '1 second' WHERE id = 1"
             )
-            token_b = str(uuid.uuid4())
-            row = claim(conn, token_b)
-            assert row == (1,), f"worker B should reclaim expired lease, got {row}"
-
-            # Stale worker A cannot complete after B has replaced its token.
+            # An expired worker must be rejected even before another worker reclaims.
             cur = conn.execute(
                 f"""
                 UPDATE {SCHEMA}.event_inbox
                 SET status = 'DONE'
-                WHERE id = 1 AND status = 'PROCESSING' AND lease_token = %s
+                WHERE id = 1 AND status = 'PROCESSING'
+                  AND lease_token = %s AND lease_expires_at > clock_timestamp()
                 """,
                 (token_a,),
             )
-            assert cur.rowcount == 0, "stale worker A unexpectedly completed the event"
+            assert cur.rowcount == 0, "expired worker A unexpectedly completed the event"
+
+            token_b = str(uuid.uuid4())
+            row = claim(conn, token_b)
+            assert row == (1,), f"worker B should reclaim expired lease, got {row}"
+
+            # The new owner can heartbeat only while its lease is still valid.
+            cur = conn.execute(
+                f"""
+                UPDATE {SCHEMA}.event_inbox
+                SET lease_expires_at = clock_timestamp() + interval '60 seconds'
+                WHERE id = 1 AND status = 'PROCESSING'
+                  AND lease_token = %s AND lease_expires_at > clock_timestamp()
+                """,
+                (token_b,),
+            )
+            assert cur.rowcount == 1, "current worker B could not renew its valid lease"
 
             cur = conn.execute(
                 f"""
                 UPDATE {SCHEMA}.event_inbox
                 SET status = 'DONE', lease_expires_at = NULL
-                WHERE id = 1 AND status = 'PROCESSING' AND lease_token = %s
+                WHERE id = 1 AND status = 'PROCESSING'
+                  AND lease_token = %s AND lease_expires_at > clock_timestamp()
                 """,
                 (token_b,),
             )
