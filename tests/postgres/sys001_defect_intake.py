@@ -38,7 +38,7 @@ def main():
         """)
 
     try:
-        with psycopg.connect(DSN) as conn:
+        with psycopg.connect(DSN, autocommit=True) as conn:
             # The same workflow failure delivered twice is one event.
             first = conn.execute(f"""
                 INSERT INTO {SCHEMA}.failure_event
@@ -66,7 +66,7 @@ def main():
                 conn.execute(f"UPDATE {SCHEMA}.defect SET status='VERIFIED' WHERE id=%s", (defect_id,))
                 raise AssertionError("defect verified without QA evidence")
             except psycopg.errors.CheckViolation:
-                conn.rollback()
+                pass
 
             # Persist the implementer identity, then attempt self-verification
             # in a separate transaction so the CHECK is tested against committed data.
