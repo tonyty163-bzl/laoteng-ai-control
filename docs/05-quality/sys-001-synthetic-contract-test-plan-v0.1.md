@@ -1,7 +1,7 @@
 # SYS-001 合成事件合同测试计划
 
 - 文档编号：SYS-001-TEST
-- 版本：0.5
+- 版本：0.6
 - 状态：Draft，待QA/架构/安全评审
 - 日期：2026-12-21
 - 关联任务：YUN-10
@@ -112,3 +112,11 @@ psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/postgres/sys001_integrity_
 - REC-001：模拟Worker领取后进程退出且未确认；租约到期后替代Worker重新领取，attempts递增，旧token不能确认任务。
 - APR-007：只接受状态为APPROVED、动作摘要完全匹配且未过期的审批；过期、撤销或动作摘要不匹配均拒绝。
 - 使用独立合成schema，测试结束删除；仅验证数据库合同，不代表运行时审批服务或外部动作执行器已实现。
+
+## 9. 失败到缺陷闭环合同（v0.6新增）
+
+- 架构契约：`docs/03-architecture/sys-001-failure-to-defect-contract-v0.1.md`
+- 测试脚本：`tests/postgres/sys001_defect_intake.py`
+- DEF-001：相同source/run/fingerprint重复投递必须幂等，不能重复生成失败事件。
+- DEF-002：缺陷没有QA身份和验证时间不得进入VERIFIED；实现者不得自我验收。
+- 当前仅验证合成PostgreSQL合同，不代表GitHub webhook到Linear的生产适配器已实现。
