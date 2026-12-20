@@ -45,6 +45,6 @@ sh scripts/reset-db.sh
 
 ## 当前限制
 - 已建立迁移工具链，但尚无业务表和业务种子数据；空基线不代表业务数据库已经建模。
-- API 单元测试与 GitHub Actions 工作流已加入，但尚未看到 CI 执行结果。
+- API 冒烟/数据库就绪测试与 GitHub Actions 工作流已加入；CI 使用一次性 PostgreSQL 服务执行迁移和测试。
 - Docker 构建、数据库迁移和端到端启动尚未在干净机器上实际运行，不能视为验收通过。
 - npm 依赖版本已固定，但尚未生成并提交 package-lock.json；前端依赖安装目前仍未达到严格可复现状态。
