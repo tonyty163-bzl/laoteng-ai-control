@@ -83,10 +83,10 @@ Linear标题、描述、优先级和工作流状态始终以Linear为准；中�
 审批必须记录：
 - approval_id、task_id、action_type。
 - requested_by、requested_at。
-- approver_id、decision（approved/rejected/needs_changes）。
+- approver_id、decision（PENDING/APPROVED/REJECTED/NEEDS_CHANGES/EXPIRED/REVOKED）。
 - decision_reason、decided_at。
 - policy_version、evidence_refs。
-- expires_at（如审批有时效）。
+- expires_at（如审批有时效）；审批人权限撤销须在执行前复核并可将审批标记为REVOKED。
 
 审批绑定具体动作和证据摘要；代码、权限范围或发布目标发生变化时，原审批失效并重新申请。审批不得由同一执行Agent自批。
 
@@ -135,3 +135,4 @@ Linear标题、描述、优先级和工作流状态始终以Linear为准；中�
 8. 对审批设置明确默认值：无有效审批记录、审批状态不明或审批服务不可用时一律拒绝受控动作（fail closed）。
 9. 事件payload、日志、审计摘要的字段白名单由数据/安全评审批准；不允许把完整Linear描述、评论或附件默认复制进事件存储。
 10. 数据库唯一约束、事务边界、隔离级别、索引和保留策略须在实现前形成迁移设计并经数据架构评审；本契约不预设已完成这些实现。
+
