@@ -12,11 +12,21 @@ cp .env.example .env
 sh scripts/dev.sh
 ```
 
-首次启动会构建 API 与 Web 镜像并启动 PostgreSQL。开发环境地址：
+首次启动会构建 API 与 Web 镜像并启动 PostgreSQL。API 容器启动时会执行 Alembic 的 `upgrade head`，然后启动服务。
+
+开发环境地址：
 - Web：http://localhost:3000
 - API 文档：http://localhost:8000/docs
 - API 存活检查：http://localhost:8000/health/live
 - API 就绪检查：http://localhost:8000/health/ready
+
+## 数据库迁移
+```sh
+sh scripts/db-migrate.sh
+sh scripts/db-revision.sh "describe approved schema change"
+```
+
+当前迁移链只有一个空基线版本；业务表要等数据架构评审通过后再加入。
 
 ## 停止与重置
 ```sh
@@ -29,11 +39,12 @@ sh scripts/reset-db.sh
 ## 安全边界
 - `.env` 不得提交；只提交无秘密的 `.env.example`。
 - 禁止使用真实会员资料、真实健康数据或生产数据库快照。
-- 示例账号、测试数据必须虚构或脱敏。
+- 种子数据必须明确标记为虚构，并且只允许在本地/测试环境使用。
 - 本地默认数据库密码仅用于本地开发，禁止复用到共享或生产环境。
 - 生产密钥必须由部署环境的密钥管理机制注入。
 
 ## 当前限制
-- 当前仅建立服务骨架和数据库容器，尚未建立业务表、Alembic 迁移和种子数据。
-- 当前尚未在 CI 或干净机器上实际运行 Docker 构建与测试；本文件不代表验收已经通过。
-- npm 依赖版本已固定，但尚未生成并提交 package-lock.json；下一步应生成锁文件以进一步保证前端依赖可复现。
+- 已建立迁移工具链，但尚无业务表和业务种子数据；空基线不代表业务数据库已经建模。
+- API 单元测试与 GitHub Actions 工作流已加入，但尚未看到 CI 执行结果。
+- Docker 构建、数据库迁移和端到端启动尚未在干净机器上实际运行，不能视为验收通过。
+- npm 依赖版本已固定，但尚未生成并提交 package-lock.json；前端依赖安装目前仍未达到严格可复现状态。
