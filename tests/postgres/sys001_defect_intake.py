@@ -69,20 +69,20 @@ def main():
                 conn.rollback()
 
             # Same person cannot implement and independently verify.
-            with conn.transaction():
-                conn.execute(f"""
-                    UPDATE {SCHEMA}.defect SET status='READY_FOR_QA', assignee='dev-agent'
-                    WHERE id=%s
-                """, (defect_id,))
-                try:
+            try:
+                with conn.transaction():
+                    conn.execute(f"""
+                        UPDATE {SCHEMA}.defect SET status='READY_FOR_QA', assignee='dev-agent'
+                        WHERE id=%s
+                    """, (defect_id,))
                     conn.execute(f"""
                         UPDATE {SCHEMA}.defect
                         SET status='VERIFIED', qa_verifier='dev-agent', verified_at=clock_timestamp()
                         WHERE id=%s
                     """, (defect_id,))
-                    raise AssertionError("author self-verified defect")
-                except psycopg.errors.CheckViolation:
-                    pass
+                raise AssertionError("author self-verified defect")
+            except psycopg.errors.CheckViolation:
+                pass
 
             # Independent QA identity and timestamp allow verification.
             with conn.transaction():
