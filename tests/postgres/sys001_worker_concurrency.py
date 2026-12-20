@@ -88,10 +88,9 @@ def main():
         with ThreadPoolExecutor(max_workers=2) as pool:
             a_future = pool.submit(worker_a)
             b_future = pool.submit(worker_b_during_a_lock)
-            token_a = a_future.result(timeout=20) if False else None
             # B can finish while A is holding the row; release A after B proves
             # it could not claim the same event.
-            token_b = b_future.result(timeout=20)
+            b_future.result(timeout=20)
             RELEASE.set()
             token_a = a_future.result(timeout=20)
 
