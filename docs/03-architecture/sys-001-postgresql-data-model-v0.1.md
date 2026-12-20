@@ -69,6 +69,23 @@
 - status仅允许PENDING、SENDING、SENT、RETRY_WAIT、DEAD_LETTER。
 - attempt_count、next_attempt_at、lease_token、lease_expires_at、created_at、sent_at、last_error_code。
 
+### event_inbox 约束示例（评审用，非迁移）
+
+```sql
+CHECK ((source_event_id IS NOT NULL AND fallback_dedupe_key IS NULL)
+    OR (source_event_id IS NULL AND fallback_dedupe_key IS NOT NULL));
+
+CREATE UNIQUE INDEX uq_inbox_source_event
+  ON event_inbox (source, source_event_id)
+  WHERE source_event_id IS NOT NULL;
+
+CREATE UNIQUE INDEX uq_inbox_fallback_key
+  ON event_inbox (source, fallback_dedupe_key)
+  WHERE fallback_dedupe_key IS NOT NULL;
+```
+
+上述CHECK与两个部分唯一索引需作为同一迁移评审；fallback键的生成算法、窗口和版本必须固定并写入记录。该示例未定义具体字段类型、表创建顺序或完整迁移。
+
 ## 4. 关键实现说明与待评审项
 
 1. PostgreSQL唯一约束允许多行NULL；source_event_id与fallback_dedupe_key必须二选一，并通过CHECK约束和部分唯一索引落实。
@@ -78,6 +95,10 @@
 5. 审计追加写需由数据库权限保障；审计保留和归档策略另行评审。
 6. task_projection.current_execution_id的外键可在execution建表后追加，避免循环建表依赖。
 7. 本文不包含Agent凭证、连接器令牌、会员资料、CustomerNeed或业务授权记录。
+
+### task_projection 与 execution 外键顺序
+
+先创建 `execution.task_id -> task_projection.id` 外键；两表创建完成后，再通过后续ALTER TABLE为 `task_projection.current_execution_id -> execution.id` 添加可空外键。更新当前执行指针时，应在同一事务内校验该execution属于同一task，避免跨任务引用。可通过复合唯一键/外键或事务内约束触发器落实，具体方案由数据架构评审确定。
 
 ## 5. 实现前决策清单
 
