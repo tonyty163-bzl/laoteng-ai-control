@@ -1,0 +1,62 @@
+name: SYS-001 PostgreSQL integrity contract
+
+on:
+  push:
+    branches:
+      - "sys/sys-001-task-orchestration-mvp"
+    paths:
+      - "tests/postgres/**"
+      - ".github/workflows/sys001-postgres-contract.yml"
+  pull_request:
+    branches:
+      - "main"
+    paths:
+      - "tests/postgres/**"
+      - ".github/workflows/sys001-postgres-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sys001-postgres-contract-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  postgres-integrity-contract:
+    name: Disposable PostgreSQL integrity tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: contract_test
+          POSTGRES_PASSWORD: contract_test_only
+          POSTGRES_DB: contract_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U contract_test -d contract_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://contract_test:contract_test_only@localhost:5432/contract_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Install Python PostgreSQL driver
+        run: python -m pip install --disable-pip-version-check 'psycopg[binary]>=3.2,<4'
+      - name: Run isolated integrity contract
+        run: |
+          psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/postgres/sys001_integrity_contract.sql
+      - name: Run worker concurrency and lease contract
+        run: python tests/postgres/sys001_worker_concurrency.py
+      - name: Run crash recovery and approval gate contract
+        run: python tests/postgres/sys001_recovery_approval.py
+      - name: Run failure-to-defect intake contract
+        run: python tests/postgres/sys001_defect_intake.py
