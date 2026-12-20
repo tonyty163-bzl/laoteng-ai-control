@@ -1,7 +1,7 @@
 # SYS-001 合成事件合同测试计划
 
 - 文档编号：SYS-001-TEST
-- 版本：0.4
+- 版本：0.5
 - 状态：Draft，待QA/架构/安全评审
 - 日期：2026-12-21
 - 关联任务：YUN-10
@@ -104,3 +104,11 @@ psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/postgres/sys001_integrity_
 - 检查最终状态为DONE、attempts为2；专用schema在测试后删除。
 - 该测试验证数据库领取/租约/心跳合同，不代表生产Worker已实现，也不覆盖崩溃恢复调度或外部副作用幂等。
 - CI成功记录是测试通过的依据；提交代码本身不等于测试通过。
+
+## 8. 崩溃恢复与审批门禁合同（v0.5新增）
+
+文件：`tests/postgres/sys001_recovery_approval.py`
+
+- REC-001：模拟Worker领取后进程退出且未确认；租约到期后替代Worker重新领取，attempts递增，旧token不能确认任务。
+- APR-007：只接受状态为APPROVED、动作摘要完全匹配且未过期的审批；过期、撤销或动作摘要不匹配均拒绝。
+- 使用独立合成schema，测试结束删除；仅验证数据库合同，不代表运行时审批服务或外部动作执行器已实现。
