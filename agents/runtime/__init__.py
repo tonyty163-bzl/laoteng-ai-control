@@ -1,5 +1,6 @@
 """Sandbox-first multi-agent runtime for the 老Teng control plane."""
 
+from .sqlite_ledger import SQLiteLedger
 from .core import (
     AgentRegistry,
     AgentRequest,
@@ -20,4 +21,5 @@ __all__ = [
     "Orchestrator",
     "Task",
     "TaskStatus",
+    "SQLiteLedger",
 ]
