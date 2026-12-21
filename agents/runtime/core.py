@@ -104,6 +104,9 @@ class InMemoryLedger:
         self.tasks: dict[str, Task] = {}
         self.events: list[dict[str, Any]] = []
 
+    def save_task(self, task: Task) -> None:
+        self.tasks[task.task_id] = task
+
     def record(self, event_type: str, **payload: Any) -> None:
         self.events.append({
             "event_id": str(uuid4()),
@@ -130,7 +133,7 @@ class Orchestrator:
         if any(dep not in self.ledger.tasks for dep in task.depends_on):
             raise ValueError("dependencies must exist before a task is added")
         task.status = TaskStatus.READY if not task.depends_on else TaskStatus.BLOCKED
-        self.ledger.tasks[task.task_id] = task
+        self.ledger.save_task(task)
         self.ledger.record(
             "TASK_CREATED", run_id=task.run_id, task_id=task.task_id,
             dependencies=list(task.depends_on),
@@ -157,6 +160,7 @@ class Orchestrator:
 
         task.status = TaskStatus.RUNNING
         task.assigned_agent_id = agent.agent_id
+        self.ledger.save_task(task)
         self.ledger.record(
             "TASK_DISPATCHED", run_id=task.run_id, task_id=task_id,
             agent_id=agent.agent_id, agent_version=agent.version,
@@ -171,6 +175,7 @@ class Orchestrator:
         except Exception as exc:
             task.status = TaskStatus.FAILED
             task.last_error = type(exc).__name__
+            self.ledger.save_task(task)
             self.ledger.record(
                 "TASK_FAILED", run_id=task.run_id, task_id=task_id,
                 agent_id=agent.agent_id, error_type=type(exc).__name__,
@@ -181,6 +186,7 @@ class Orchestrator:
         task.author_agent_id = agent.agent_id
         task.output_artifact = dict(result.artifact)
         task.last_error = None
+        self.ledger.save_task(task)
         self.ledger.record(
             "TASK_SUCCEEDED", run_id=task.run_id, task_id=task_id,
             agent_id=agent.agent_id, summary=result.summary,
@@ -200,6 +206,7 @@ class Orchestrator:
             for dep in target.depends_on
         ):
             target.status = TaskStatus.READY
+        self.ledger.save_task(target)
         self.ledger.record(
             "ARTIFACT_HANDED_OFF", run_id=target.run_id,
             source_task_id=source_task_id, target_task_id=target_task_id,
