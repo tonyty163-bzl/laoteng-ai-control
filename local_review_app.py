@@ -30,7 +30,7 @@ async function cycle(id){try{await api("/api/cycle",{need_id:id});await loadData
 async function review(id){let v=prompt("填写本次周期回顾（模拟数据）：");if(v===null)return;try{await api("/api/review",{cycle_id:id,observation:v});await loadData()}catch(e){alert(e.message)}}
 async function revoke(){try{await api("/api/revoke",{member_id:document.getElementById("member").value.trim()});await loadData();alert("已撤回授权")}catch(e){alert(e.message)}}
 async function loadData(){try{let d=await api("/api/data");document.getElementById("consentState").textContent="授权状态："+(d.consent_active?"有效":"未授权/已撤回");
-let box=document.getElementById("drafts");box.innerHTML=d.records.length?d.records.map(function(r){return '<div class="card"><b>'+esc(r.member_id)+' · 口述记录</b> <span class="tag">'+esc(r.created_at)+'</span><p>'+esc(r.raw_text)+'</p>'+r.drafts.map(function(x,i){return '<div class="card"><b>'+esc(x.category_label)+'：'+esc(x.summary)+'</b> <span class="tag">'+esc(x.status)+'</span><p class="muted">原话证据：'+esc(x.evidence)+'</p><p>待澄清：'+esc(x.question)+'</p>'+(x.status==="draft"?'<button onclick="action(\\''+r.id+'\\','+i+',\\'confirm\\')">会员确认</button><button class="red" onclick="action(\\''+r.id+'\\','+i+',\\'reject\\')">拒绝</button>':'')+'</div>'}).join("")+'</div>'}).join(""):'<div class="empty">暂无记录。请先提交一段模拟口述。</div>';
+let box=document.getElementById("drafts");box.innerHTML=d.records.length?d.records.map(function(r){return '<div class="card"><b>'+esc(r.member_id)+' · 口述记录</b> <span class="tag">'+esc(r.created_at)+'</span><p>'+esc(r.raw_text)+'</p>'+r.drafts.map(function(x,i){return '<div class="card"><b>'+esc(x.category_label)+'：'+esc(x.summary)+'</b> <span class="tag">'+esc(x.status)+'</span><p class="muted">原话证据：'+esc(x.evidence)+'</p><p>待澄清：'+esc(x.question)+'</p>'+(x.status==="draft"?'<button data-id="'+r.id+'" data-i="'+i+'" data-action="confirm" onclick="action(this.dataset.id,Number(this.dataset.i),this.dataset.action)">会员确认</button><button class="red" data-id="'+r.id+'" data-i="'+i+'" data-action="reject" onclick="action(this.dataset.id,Number(this.dataset.i),this.dataset.action)">拒绝</button>':'')+'</div>'}).join("")+'</div>'}).join(""):'<div class="empty">暂无记录。请先提交一段模拟口述。</div>';
 document.getElementById("needs").innerHTML=d.needs.length?d.needs.map(function(n){return '<div class="card"><b>'+esc(n.category_label)+'：'+esc(n.summary)+'</b><p class="muted">需求 '+esc(n.id)+' · '+esc(n.status)+'</p><p>期望结果：待会员补充</p>'+(n.cycle?'<p>周期 '+esc(n.cycle.starts_on)+' 至 '+esc(n.cycle.ends_on)+' · 下次回顾 '+esc(n.cycle.next_review_on)+' · 已回顾 '+n.cycle.review_count+' 次</p><button class="alt" onclick="review(\\''+n.cycle.id+'\\')">记录周期回顾</button>':'<button onclick="cycle(\\''+n.id+'\\')">创建30天周期</button>')+'</div>'}).join(""):'<div class="empty">会员确认后，正式需求显示在这里。</div>';
 document.getElementById("audit").innerHTML=d.audit.length?d.audit.map(function(a){return '<p class="muted">'+esc(a.created_at)+'　<b>'+esc(a.action)+'</b>　'+esc(a.detail)+'</p>'}).join(""):'<div class="empty">暂无操作记录</div>';
 }catch(e){console.error(e)}}loadData();
@@ -65,7 +65,7 @@ class H(BaseHTTPRequestHandler):
             with db() as c:
                 rs=[{"id":r["id"],"member_id":r["member"],"raw_text":r["raw"],"created_at":r["created"],"drafts":json.loads(r["drafts"])} for r in c.execute("SELECT * FROM intakes ORDER BY created DESC")]
                 ns=[]
-                for n in c.execute("SELECT * FROM needs ORDER BY created DESC"):
+                for n in c.execute("SELECT * FROM needs ORDER BY created DESC").fetchall():
                     y=c.execute("SELECT * FROM cycles WHERE need=?",(n["id"],)).fetchone()
                     ns.append({"id":n["id"],"category_label":{"body":"身体","lifestyle":"生活","training":"训练","general":"综合"}.get(n["category"],n["category"]),"summary":n["summary"],"status":n["status"],"cycle":({"id":y["id"],"starts_on":y["starts"],"ends_on":y["ends"],"next_review_on":y["next"],"review_count":y["reviews"]} if y else None)})
                 a=[dict(x) for x in c.execute("SELECT * FROM audit ORDER BY id DESC LIMIT 60")]
@@ -92,6 +92,9 @@ class H(BaseHTTPRequestHandler):
                 if not r:self.sendj({"error":"记录不存在"},404);return
                 arr=json.loads(r["drafts"])
                 if not isinstance(i,int) or i<0 or i>=len(arr) or arr[i]["status"]!="draft":self.sendj({"error":"草稿不存在或已审核"},409);return
+                if act=="confirm":
+                    consent=c.execute("SELECT active FROM consents WHERE member=?",(r["member"],)).fetchone()
+                    if not consent or not consent["active"]:self.sendj({"error":"授权已撤回或不存在，不能确认并创建正式需求"},403);return
                 arr[i]["status"]="confirmed" if act=="confirm" else "rejected";c.execute("UPDATE intakes SET drafts=? WHERE id=?",(json.dumps(arr,ensure_ascii=False),rid))
                 if act=="confirm":
                     import secrets
