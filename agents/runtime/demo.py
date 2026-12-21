@@ -24,7 +24,7 @@ class EngineeringExecutor:
 
     def execute(self, request: AgentRequest) -> AgentResult:
         self.revision += 1
-        product_spec = request.context.get("product")
+        product_spec = request.context.get("T-PRODUCT")
         if not product_spec:
             raise ValueError("missing product handoff")
         artifact = {
