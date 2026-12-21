@@ -118,7 +118,7 @@ class NeedCycle:
             cycle_id=str(uuid4()), need_id=need_id,
             starts_on=starts_on, ends_on=ends_on,
             review_every_days=review_every_days,
-            next_review_on=min(starts_on.replace(), ends_on),
+            next_review_on=min(date.fromordinal(starts_on.toordinal() + review_every_days), ends_on),
             measures=list(measures),
         )
 
