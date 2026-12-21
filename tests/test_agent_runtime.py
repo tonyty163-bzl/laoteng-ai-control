@@ -1,10 +1,13 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from agents.runtime.core import (
     AgentRegistry, AgentSpec, InMemoryLedger, Orchestrator,
     Task, TaskStatus, AgentResult,
 )
 from agents.runtime.demo import run_demo
+from agents.runtime.sqlite_ledger import SQLiteLedger
 
 
 class EchoExecutor:
@@ -42,6 +45,24 @@ class AgentRuntimeTests(unittest.TestCase):
         orchestrator.execute("A")
         with self.assertRaises(PermissionError):
             orchestrator.verify("A", "builder", "builder", True, "self approval")
+
+
+    def test_sqlite_ledger_survives_reopen(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "sandbox.db"
+            registry = AgentRegistry()
+            registry.register(AgentSpec("builder", "研发", frozenset({"build"})))
+            ledger = SQLiteLedger(database)
+            orchestrator = Orchestrator(registry, ledger, {"builder": EchoExecutor()})
+            orchestrator.add_task(Task("persist-me", "R2", "持久化", "验证重启恢复", "build"))
+            orchestrator.execute("persist-me")
+            ledger.close()
+
+            restored = SQLiteLedger(database)
+            self.assertEqual(restored.tasks["persist-me"].status, TaskStatus.SUCCEEDED)
+            self.assertEqual(restored.tasks["persist-me"].output_artifact["objective"], "验证重启恢复")
+            self.assertIn("TASK_SUCCEEDED", [event["event_type"] for event in restored.events])
+            restored.close()
 
     def test_demo_has_qa_rework_loop_and_final_pass(self):
         result = run_demo()
