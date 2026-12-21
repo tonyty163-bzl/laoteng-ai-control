@@ -1,0 +1,22 @@
+name: Local member review demo
+on:
+  push:
+    branches: ["feat/yun-16-local-review-demo"]
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "local_review_app.py"
+      - "tests/test_local_review_app.py"
+      - ".github/workflows/member-review-demo.yml"
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile
+        run: python -m py_compile local_review_app.py
+      - name: HTTP flow tests
+        run: python -m unittest tests.test_local_review_app -v
