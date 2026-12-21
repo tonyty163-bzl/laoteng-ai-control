@@ -1,0 +1,30 @@
+name: Agent Runtime Sandbox
+
+on:
+  push:
+    branches:
+      - feat/yun-15-agent-runtime-mvp
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "agents/**"
+      - "tests/test_agent_runtime.py"
+      - ".github/workflows/agent-runtime.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run agent runtime tests
+        run: python -m unittest discover -s tests -p "test_agent_runtime.py" -v
+      - name: Run end-to-end sandbox demo
+        run: python -m agents.runtime.demo
