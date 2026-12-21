@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from .core import (
     AgentRegistry, AgentRequest, AgentResult, AgentSpec,
-    InMemoryLedger, Orchestrator, Task,
+    InMemoryLedger, Orchestrator, Task, TaskStatus,
 )
 
 
@@ -30,6 +30,7 @@ class EngineeringExecutor:
         artifact = {
             "implementation": "sandbox orchestration demo",
             "revision": self.revision,
+            "product_spec": product_spec,
         }
         # The first pass intentionally misses one criterion so the demo proves
         # the QA -> engineering feedback loop rather than a happy path only.
@@ -40,8 +41,8 @@ class EngineeringExecutor:
 
 class QAExecutor:
     def execute(self, request: AgentRequest) -> AgentResult:
-        product_spec = request.context["product"]
-        implementation = request.context["engineering"]
+        implementation = request.context["T-ENGINEERING"]
+        product_spec = implementation["product_spec"]
         missing = [
             item for item in product_spec["acceptance_criteria"]
             if item not in implementation.get("acceptance_criteria", [])
@@ -78,11 +79,11 @@ def run_demo() -> dict:
 
     if not qa_first.artifact["passed"]:
         engineering_task = ledger.tasks["T-ENGINEERING"]
-        engineering_task.status = engineering_task.status.READY
+        engineering_task.status = TaskStatus.READY
         engineering_task.input_artifacts["qa_feedback"] = qa_first.artifact
         orchestrator.execute("T-ENGINEERING")
         qa_task = ledger.tasks["T-QA"]
-        qa_task.status = qa_task.status.READY
+        qa_task.status = TaskStatus.READY
         orchestrator.handoff("T-ENGINEERING", "T-QA")
         qa_final = orchestrator.execute("T-QA")
         orchestrator.verify("T-QA", "qa", "engineering", bool(qa_final.artifact["passed"]), qa_final.summary)
